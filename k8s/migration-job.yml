@@ -35,24 +35,9 @@ spec:
             - upgrade
             - head
 
-          env:
-            - name: POSTGRES_HOST
-              value: "shortnd-postgres.cw3qge8w8gtr.us-east-1.rds.amazonaws.com"
-
-            - name: POSTGRES_PORT
-              value: "5432"
-
-            - name: POSTGRES_DB
-              value: "shortnd"
-
-            - name: AWS_REGION
-              value: "us-east-1"
-
-            - name: AWS_SECRET_ARN
-              value: "arn:aws:secretsmanager:us-east-1:723732457731:secret:rds!db-2c238714-2b45-4bd0-9180-9ec165dcf792-FepIRr"
-
-            - name: BASE_URL
-              value: "http://localhost:8000"
+          envFrom:
+            - configMapRef:
+                name: shortnd-config
 
           resources:
             requests:
