@@ -1,0 +1,12 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: shortnd-config
+  namespace: shortnd
+data:
+  POSTGRES_HOST: "shortnd-postgres.cw3qge8w8gtr.us-east-1.rds.amazonaws.com"
+  POSTGRES_PORT: "5432"
+  POSTGRES_DB: "shortnd"
+  AWS_REGION: "us-east-1"
+  AWS_SECRET_ARN: "arn:aws:secretsmanager:us-east-1:723732457731:secret:rds!db-2c238714-2b45-4bd0-9180-9ec165dcf792-FepIRr"
+  BASE_URL: "http://k8s-shortnd-shortnda-c6eda9f551-750266513.us-east-1.elb.amazonaws.com"
