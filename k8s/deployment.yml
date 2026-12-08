@@ -1,0 +1,79 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: shortnd-api
+  namespace: shortnd
+  labels:
+    app.kubernetes.io/name: shortnd-api
+    app.kubernetes.io/part-of: shortnd
+
+spec:
+  replicas: 2
+
+  selector:
+    matchLabels:
+      app: shortnd-api
+
+  template:
+    metadata:
+      labels:
+        app: shortnd-api
+        app.kubernetes.io/name: shortnd-api
+
+    spec:
+      serviceAccountName: shortnd-api
+
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+
+      containers:
+        - name: shortnd-api
+          image: 723732457731.dkr.ecr.us-east-1.amazonaws.com/shortnd-api:22823da004388864e98d1d9872001ea38c3ef1d5-2
+          imagePullPolicy: IfNotPresent
+
+          ports:
+            - name: http
+              protocol: TCP
+              containerPort: 8000
+
+          envFrom:
+            - configMapRef:
+                name: shortnd-config
+
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+
+          livenessProbe:
+            httpGet:
+              path: /
+              port: http
+            initialDelaySeconds: 15
+            periodSeconds: 20
+            timeoutSeconds: 5
+            failureThreshold: 3
+
+          resources:
+            requests:
+              memory: "128Mi"
+              cpu: "250m"
+            limits:
+              memory: "256Mi"
+              cpu: "500m"
+
+          securityContext:
+            runAsUser: 100
+            runAsGroup: 101
+            runAsNonRoot: true
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+            readOnlyRootFilesystem: false

@@ -1,0 +1,78 @@
+
+
+**pycache**/
+*.py[cod]
+*$py.class
+
+# Virtual Environment
+
+.venv/
+venv/
+env/
+
+# Environment Variables
+
+.env
+.env.*
+!.env.example
+
+# IDE
+
+.vscode/
+.idea/
+
+# OS Files
+
+.DS_Store
+Thumbs.db
+
+# Python Packaging
+
+build/
+dist/
+*.egg-info/
+
+# Logs
+
+*.log
+
+# Testing
+
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Database Files
+
+*.db
+*.sqlite3
+
+# Terraform 
+terraform-state-backup.json
+*.tfstate
+*.tfstate.*
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+*.plan
+crash.log
+terraform.tfvars
+*.tfvars
+*.tfvars.json
+!*.tfvars.example
+
+# Kubernetes Secrets 
+
+secrets.yaml
+
+# Docker
+
+docker-compose.override.yml
+
+# Misc
+
+*.swp
+*.swo
+# State backups
+*state-backup*.json

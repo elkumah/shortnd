@@ -1,0 +1,386 @@
+name: Shortnd CI
+
+"on":
+  push:
+    branches: [main, dev, feat/**, fix/**, hotfix/**]
+
+  pull_request:
+    branches: [main, dev]
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+
+      - name: Verify Python version
+        run: |
+          python --version
+          pip --version
+
+      - name: Install dependencies
+        working-directory: api
+        run: |
+          python -m pip install --upgrade pip
+          pip install ruff
+
+      - name: Run linting
+        working-directory: api
+        run: |
+          ruff check .
+  dependency-scan:
+    name: Dependency scan
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+
+      - name: Verify Python version
+        run: |
+          python --version
+          pip --version
+
+      - name: Install pip-audit
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install pip-audit
+
+      - name: Audit python dependencies
+        run: |
+          pip-audit -r api/requirements.txt
+  test:
+    runs-on: ubuntu-latest
+
+    env:
+      POSTGRES_HOST: localhost
+      POSTGRES_PORT: 5432
+      POSTGRES_USER: shortnd
+      POSTGRES_PASSWORD: shortnd_ci_test_password
+      POSTGRES_DB: shortnd_test
+      BASE_URL: http://localhost:8000
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+
+        env:
+          POSTGRES_USER: shortnd
+          POSTGRES_PASSWORD: shortnd_ci_test_password
+          POSTGRES_DB: shortnd_test
+
+        ports:
+          - 5432:5432
+
+        options: >-
+          --health-cmd="pg_isready -U shortnd -d shortnd_test"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=5
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+
+      - name: Verify Python version
+        run: |
+          python --version
+          pip --version
+
+      - name: Install dependencies
+        working-directory: api
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Run Alembic migrations
+        working-directory: api
+        run: |
+          alembic upgrade head
+
+      - name: Run tests with coverage
+        working-directory: api
+        run: |
+          pytest --cov=app --cov-report=term-missing --cov-fail-under=95 -v
+
+  build:
+    name: Build docker image
+    runs-on: ubuntu-latest
+    needs: [lint, test, dependency-scan]
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build Docker image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ./Dockerfile
+          load: true
+          tags: shortnd-api:${{ github.sha }}
+      - name: Save Docker image digest
+        run: |
+          docker save shortnd-api:${{ github.sha }} \
+            -o shortnd-api.tar
+      - name: Upload Docker image artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: shortnd-api-docker-image
+          path: shortnd-api.tar
+          retention-days: 1
+
+  security-scan:
+    name: Security scan
+    runs-on: ubuntu-latest
+    needs: build
+
+    steps:
+      - name: Download Docker image artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: shortnd-api-docker-image
+      - name: Load Docker image
+        run: |
+          docker load -i shortnd-api.tar
+      - name: Verify Docker image
+        run: |
+          docker images
+          docker image inspect shortnd-api:${{ github.sha }}
+
+      - name: Generate SBOM
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: shortnd-api:${{ github.sha }}
+          format: cyclonedx
+          output: sbom.cdx.json
+
+      - name: Upload SBOM artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: shortnd-api-sbom
+          path: sbom.cdx.json
+          retention-days: 30
+
+      - name: Run Trivy security scan
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: shortnd-api:${{ github.sha }}
+          format: table
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          vulnerability-type: os,library
+          exit-code: 1
+          skip-setup-trivy: true
+
+  publish-image:
+    name: Publish Docker image to ECR
+    runs-on: ubuntu-latest
+    needs: security-scan
+
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main')
+
+    permissions:
+      contents: read
+      id-token: write
+
+    env:
+      AWS_REGION: us-east-1
+      ECR_REPOSITORY: shortnd-api
+      IMAGE_TAG: ${{ github.sha }}-${{ github.run_attempt }}
+
+    steps:
+      - name: Download verified Docker image
+        uses: actions/download-artifact@v4
+        with:
+          name: shortnd-api-docker-image
+          path: .
+
+      - name: Load Docker image
+        run: docker load --input shortnd-api.tar
+
+      - name: Configure AWS credentials using OIDC
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_GITHUB_ACTIONS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+      - name: Verify AWS identity
+        run: aws sts get-caller-identity
+
+      - name: Log in to Amazon ECR
+        id: login-ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Tag verified image
+        env:
+          ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
+        run: |
+          docker tag shortnd-api:${{ github.sha }} \
+            "$ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG"
+
+      - name: Push Docker image to Amazon ECR
+        env:
+          ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
+        run: |
+          docker push "$ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG"
+  terraform-validation:
+    name: Terraform Validation
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Terraform
+        uses: hashicorp/setup-terraform@v3
+
+      - name: Check Terraform formatting
+        working-directory: terraform-aws
+        run: terraform fmt -check -recursive
+
+      - name: Initialize main infrastructure
+        working-directory: terraform-aws
+        run: terraform init -backend=false
+
+      - name: Validate main infrastructure
+        working-directory: terraform-aws
+        run: terraform validate
+
+      - name: Initialize networking
+        working-directory: terraform-aws/networking
+        run: terraform init -backend=false
+
+      - name: Validate networking
+        working-directory: terraform-aws/networking
+        run: terraform validate
+  deploy:
+    name: Deploy to EKS
+    runs-on: ubuntu-latest
+
+    needs: [publish-image]
+    concurrency:
+      group: shortnd-production-deployment
+      cancel-in-progress: false
+
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+
+    permissions:
+      contents: read
+      id-token: write
+
+    env:
+      AWS_REGION: us-east-1
+      EKS_CLUSTER_NAME: shortnd-eks
+      ECR_REGISTRY: 723732457731.dkr.ecr.us-east-1.amazonaws.com
+      ECR_REPOSITORY: shortnd-api
+      IMAGE_TAG: ${{ github.sha }}-${{ github.run_attempt }}
+      BASE_URL: http://k8s-shortnd-shortnda-c6eda9f551-750266513.us-east-1.elb.amazonaws.com
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_GITHUB_ACTIONS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Verify AWS identity
+        run: aws sts get-caller-identity
+
+      - name: Configure kubectl
+        uses: azure/setup-kubectl@v4
+
+      - name: Update kubeconfig
+        run: |
+          aws eks update-kubeconfig \
+            --region "$AWS_REGION" \
+            --name "$EKS_CLUSTER_NAME"
+
+      - name: Apply application configuration
+        run: |
+          kubectl apply -f k8s/configmap.yml
+
+      - name: Run database migrations
+        run: |
+          set -e
+
+          IMAGE_URI="${ECR_REGISTRY}/${ECR_REPOSITORY}:${IMAGE_TAG}"
+
+          # Remove any previous migration Job and its pod.
+          kubectl delete job shortnd-db-migration \
+            -n shortnd \
+            --ignore-not-found=true \
+            --cascade=foreground \
+            --wait=true
+
+          # Replace the image in the migration manifest.
+          sed -E "s|^([[:space:]]*image: ).*|\1${IMAGE_URI}|" \
+            k8s/migration-job.yml | kubectl apply -f -
+
+          # Wait for the migration to finish.
+          if ! kubectl wait \
+            --for=condition=complete \
+            --timeout=300s \
+            job/shortnd-db-migration \
+            -n shortnd; then
+
+            kubectl logs job/shortnd-db-migration -n shortnd || true
+            exit 1
+          fi
+
+          echo "Database migrations completed successfully."
+
+          # Remove the completed Job and its pod.
+          kubectl delete job shortnd-db-migration \
+            -n shortnd \
+            --cascade=foreground \
+            --wait=true
+
+      - name: Update API deployment
+        run: |
+          IMAGE_URI="${ECR_REGISTRY}/${ECR_REPOSITORY}:${IMAGE_TAG}"
+
+          kubectl set image deployment/shortnd-api \
+            shortnd-api="$IMAGE_URI" \
+            -n shortnd
+
+      - name: Verify deployment rollout
+        run: |
+          kubectl rollout status deployment/shortnd-api \
+            -n shortnd \
+            --timeout=180s
+
+      - name: Verify public health endpoint
+        run: |
+          curl --fail \
+            --silent \
+            --show-error \
+            --retry 10 \
+            --retry-delay 10 \
+            --retry-connrefused \
+            "$BASE_URL/health"
