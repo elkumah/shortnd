@@ -1,0 +1,68 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: shortnd-github-actions-deployer
+  namespace: shortnd
+
+rules:
+  # Manage application configuration
+  - apiGroups: [""]
+    resources:
+      - configmaps
+    verbs:
+      - get
+      - create
+      - patch
+      - update
+
+  # Update and monitor the API Deployment
+  - apiGroups: ["apps"]
+    resources:
+      - deployments
+    verbs:
+      - get
+      - watch
+      - patch
+
+  # Create, monitor and clean up database migration Jobs
+  - apiGroups: ["batch"]
+    resources:
+      - jobs
+    verbs:
+      - get
+      - list
+      - watch
+      - create
+      - delete
+
+  # Monitor migration pods and retrieve their logs
+  - apiGroups: [""]
+    resources:
+      - pods
+    verbs:
+      - get
+      - list
+      - watch
+
+  - apiGroups: [""]
+    resources:
+      - pods/log
+    verbs:
+      - get
+
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: shortnd-github-actions-deployer
+  namespace: shortnd
+
+subjects:
+  - kind: Group
+    name: shortnd-deployer
+    apiGroup: rbac.authorization.k8s.io
+
+roleRef:
+  kind: Role
+  name: shortnd-github-actions-deployer
+  apiGroup: rbac.authorization.k8s.io
