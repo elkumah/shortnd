@@ -278,9 +278,9 @@ jobs:
         run: terraform validate
   deploy:
     name: Deploy to EKS
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, linux, x64, shortnd-deployer]
 
-    needs: [publish-image]
+    needs: [publish-image, terraform-validation]
     concurrency:
       group: shortnd-production-deployment
       cancel-in-progress: false
