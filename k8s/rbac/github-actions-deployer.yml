@@ -23,6 +23,7 @@ rules:
       - get
       - watch
       - patch
+      - list
 
   # Create, monitor and clean up database migration Jobs
   - apiGroups: ["batch"]
