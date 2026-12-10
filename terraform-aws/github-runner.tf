@@ -110,7 +110,7 @@ resource "aws_vpc_security_group_ingress_rule" "github_runner_to_eks" {
 # --------------------------------------------------
 
 resource "aws_instance" "github_runner" {
-  ami                    = data.aws_ami.github_runner.id
+  ami                    = "ami-0f89c34c58de6af79"
   instance_type          = "t3.small"
   subnet_id              = data.terraform_remote_state.networking.outputs.private_subnet_ids[0]
   vpc_security_group_ids = [aws_security_group.github_runner.id]
