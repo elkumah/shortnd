@@ -2,7 +2,6 @@ from typing import Annotated
 
 from pydantic import BaseModel, Field, HttpUrl, UrlConstraints
 
-
 # Define the maximum URL length supported by the database
 ShortndURL = Annotated[
     HttpUrl,
