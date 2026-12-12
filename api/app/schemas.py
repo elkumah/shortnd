@@ -1,9 +1,18 @@
-from pydantic import BaseModel, Field, HttpUrl
+from typing import Annotated
+
+from pydantic import BaseModel, Field, HttpUrl, UrlConstraints
+
+
+# Define the maximum URL length supported by the database
+ShortndURL = Annotated[
+    HttpUrl,
+    UrlConstraints(max_length=2048),
+]
 
 
 # Define a Pydantic model for the request body
 class URLRequest(BaseModel):
-    url: HttpUrl
+    url: ShortndURL
 
 
 class URLResponse(BaseModel):
@@ -14,13 +23,13 @@ class URLResponse(BaseModel):
     shortened_url: str
 
 
-# Define a Pydantic model for the request response when retrieving the original URL
+# Define a Pydantic model for the response when retrieving the original URL
 class OriginalURLResponse(BaseModel):
     short_code: str = Field(
         min_length=6,
         max_length=20,
     )
-    original_url: HttpUrl
+    original_url: ShortndURL
 
 
 # Define health check response model
