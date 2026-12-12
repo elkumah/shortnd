@@ -1,3 +1,4 @@
+
 import secrets
 
 from ..exceptions import URLNotFoundException
@@ -48,12 +49,12 @@ class URLService:
         """
         Create and persist a new shortened URL.
         """
-        logger.info(f"Creating a short URL for: {original_url}")
+        logger.info("Creating a new short URL")
 
         try:
             short_code = self.generate_unique_short_code()
-        except RuntimeError as e:
-            logger.error(f"Error generating unique short code: {e}")
+        except RuntimeError:
+            logger.error("Failed to generate a unique short code")
             raise
 
         url = URL(
@@ -63,11 +64,16 @@ class URLService:
 
         return self.repository.create(url)
 
-    # Retrieve the original URL based on the provided short code.
     def get_url_by_short_code(self, short_code: str) -> URL:
-        logger.info(f"Retrieving original URL for short code: {short_code}")
+        """
+        Retrieve the original URL based on the provided short code.
+        """
+        logger.info("Retrieving original URL")
+
         url = self.repository.get_by_short_code(short_code)
+
         if not url:
-            logger.warning(f"URL not found for short code: {short_code}")
+            logger.warning("Requested short URL was not found")
             raise URLNotFoundException(short_code)
+
         return url
