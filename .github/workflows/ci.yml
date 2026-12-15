@@ -361,13 +361,12 @@ jobs:
             --cascade=foreground \
             --wait=true
 
-      - name: Update API deployment
+      - name: Apply API deployment
         run: |
           IMAGE_URI="${ECR_REGISTRY}/${ECR_REPOSITORY}:${IMAGE_TAG}"
 
-          kubectl set image deployment/shortnd-api \
-            shortnd-api="$IMAGE_URI" \
-            -n shortnd
+          sed -E "s|^([[:space:]]*image: ).*|\1${IMAGE_URI}|" \
+            k8s/deployment.yml | kubectl apply -f -
 
       - name: Verify deployment rollout
         run: |
