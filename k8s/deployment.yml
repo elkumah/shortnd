@@ -29,16 +29,18 @@ spec:
     spec:
       serviceAccountName: shortnd-api
 
-      affinity:
-        podAntiAffinity:
-          requiredDuringSchedulingIgnoredDuringExecution:
-            - labelSelector:
-                matchExpressions:
-                  - key: app
-                    operator: In
-                    values:
-                      - shortnd-api
-              topologyKey: kubernetes.io/hostname
+    affinity:
+      podAntiAffinity:
+      preferredDuringSchedulingIgnoredDuringExecution:
+        - weight: 100
+          podAffinityTerm:
+            labelSelector:
+              matchExpressions:
+                - key: app
+                  operator: In
+                  values:
+                    - shortnd-api
+            topologyKey: kubernetes.io/hostname
 
       securityContext:
         runAsNonRoot: true
