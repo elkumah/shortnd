@@ -10,6 +10,12 @@ metadata:
 spec:
   replicas: 2
 
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 0
+      maxUnavailable: 1
+
   selector:
     matchLabels:
       app: shortnd-api
@@ -22,6 +28,17 @@ spec:
 
     spec:
       serviceAccountName: shortnd-api
+
+      affinity:
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - labelSelector:
+                matchExpressions:
+                  - key: app
+                    operator: In
+                    values:
+                      - shortnd-api
+              topologyKey: kubernetes.io/hostname
 
       securityContext:
         runAsNonRoot: true
