@@ -28,7 +28,7 @@ resource "aws_eks_addon" "coredns" {
   resolve_conflicts_on_update = "PRESERVE"
 
   depends_on = [
-    aws_eks_node_group.shortnd
+    aws_eks_node_group.shortnd_medium
   ]
 
   tags = {
@@ -47,7 +47,7 @@ resource "aws_eks_addon" "kube_proxy" {
   resolve_conflicts_on_update = "PRESERVE"
 
   depends_on = [
-    aws_eks_node_group.shortnd
+    aws_eks_node_group.shortnd_medium
   ]
 
   tags = {
