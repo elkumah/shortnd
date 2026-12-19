@@ -2,6 +2,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import Depends, FastAPI, HTTPException, status
 from fastapi.responses import RedirectResponse
+from prometheus_fastapi_instrumentator import Instrumentator
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
@@ -13,7 +14,6 @@ from .logging import get_logger
 from .repositories.url_repository import URLRepository
 from .schemas import HealthCheckResponse, URLRequest, URLResponse
 from .services.url_service import URLService
-from prometheus_fastapi_instrumentator import Instrumentator
 
 logger = get_logger(__name__)
 
