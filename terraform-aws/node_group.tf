@@ -7,9 +7,9 @@ resource "aws_eks_node_group" "shortnd_medium" {
   subnet_ids      = data.terraform_remote_state.networking.outputs.private_subnet_ids
 
   scaling_config {
-    desired_size = 1
-    max_size     = 1
-    min_size     = 1
+    desired_size = 2
+    max_size     = 2
+    min_size     = 2
   }
 
   update_config {
