@@ -13,6 +13,7 @@ from .logging import get_logger
 from .repositories.url_repository import URLRepository
 from .schemas import HealthCheckResponse, URLRequest, URLResponse
 from .services.url_service import URLService
+from prometheus_fastapi_instrumentator import Instrumentator
 
 logger = get_logger(__name__)
 
@@ -27,6 +28,7 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(lifespan=lifespan)
+Instrumentator().instrument(app).expose(app)
 
 app.add_exception_handler(URLNotFoundException, url_not_found_exception_handler)
 
