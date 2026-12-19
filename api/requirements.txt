@@ -56,3 +56,4 @@ ruff
 msgpack==1.2.3
 boto3==1.43.118
 httpx2==2.16.0
+prometheus-fastapi-instrumentator==8.1.1

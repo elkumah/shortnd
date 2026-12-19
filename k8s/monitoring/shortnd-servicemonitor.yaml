@@ -1,0 +1,18 @@
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: shortnd-api
+  namespace: shortnd
+  labels:
+    release: monitoring
+spec:
+  namespaceSelector:
+    matchNames:
+      - shortnd
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: shortnd-api
+  endpoints:
+    - port: http
+      path: /metrics
+      interval: 30s
