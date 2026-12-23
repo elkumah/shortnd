@@ -76,3 +76,6 @@ docker-compose.override.yml
 *.swo
 # State backups
 *state-backup*.json
+
+# Generated Kubernetes manifests
+monitoring-rendered.yaml
