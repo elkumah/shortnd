@@ -1,0 +1,47 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: shortnd-api-alerts
+  namespace: shortnd
+  labels:
+    release: monitoring
+spec:
+  groups:
+    - name: shortnd-api-alerts
+      rules:
+        - alert: ShortndHighHTTP5xxErrorRate
+          expr: |
+            (
+              sum(rate(http_requests_total{
+                namespace="shortnd",
+                status="5xx"
+              }[5m]))
+              /
+              sum(rate(http_requests_total{
+                namespace="shortnd"
+              }[5m]))
+            ) * 100 > 5
+          for: 5m
+          labels:
+            severity: warning
+            service: shortnd-api
+          annotations:
+            summary: "High HTTP 5xx error rate in Shortnd API"
+            description: "More than 5% of Shortnd API requests have returned HTTP 5xx errors over the last five minutes."
+        - alert: ShortndHighAPIResponseLatency
+          expr: |
+            histogram_quantile(
+              0.95,
+              sum by (le) (
+                rate(http_request_duration_highr_seconds_bucket{
+                  namespace="shortnd"
+                }[5m])
+              )
+            ) > 0.5
+          for: 5m
+          labels:
+            severity: warning
+            service: shortnd-api
+          annotations:
+            summary: "High API response latency in Shortnd"
+            description: "The 95th percentile API response latency has exceeded 500 milliseconds for five minutes."
