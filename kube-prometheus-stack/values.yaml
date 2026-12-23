@@ -4370,14 +4370,6 @@ prometheus:
     annotations: {}
     labels: {}
 
-    ## Redirect ingress to an additional defined port on the service
-    # servicePort: 8081
-
-    ## Hostnames.
-    ## Must be provided if Ingress is enabled.
-    ##
-    # hosts:
-    #   - prometheus.domain.com
     hosts: []
 
     ## Paths to use for ingress rules - one path should match the prometheusSpec.routePrefix
