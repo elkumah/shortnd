@@ -28,7 +28,7 @@ resource "aws_eks_addon" "coredns" {
   resolve_conflicts_on_update = "PRESERVE"
 
   depends_on = [
-    aws_eks_node_group.shortnd
+    aws_eks_node_group.shortnd_medium
   ]
 
   tags = {
@@ -47,11 +47,31 @@ resource "aws_eks_addon" "kube_proxy" {
   resolve_conflicts_on_update = "PRESERVE"
 
   depends_on = [
-    aws_eks_node_group.shortnd
+    aws_eks_node_group.shortnd_medium
   ]
 
   tags = {
     Name        = "shortnd-kube-proxy"
+    Environment = "dev"
+    Project     = "shortnd"
+  }
+}
+resource "aws_eks_addon" "ebs_csi" {
+  cluster_name  = aws_eks_cluster.shortnd.name
+  addon_name    = "aws-ebs-csi-driver"
+  addon_version = "v1.69.0-eksbuild.1"
+
+  service_account_role_arn = aws_iam_role.ebs_csi.arn
+
+  resolve_conflicts_on_create = "OVERWRITE"
+  resolve_conflicts_on_update = "PRESERVE"
+
+  depends_on = [
+    aws_iam_role_policy_attachment.ebs_csi
+  ]
+
+  tags = {
+    Name        = "shortnd-ebs-csi"
     Environment = "dev"
     Project     = "shortnd"
   }
