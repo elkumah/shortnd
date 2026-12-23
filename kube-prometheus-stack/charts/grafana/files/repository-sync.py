@@ -76,7 +76,7 @@ def api(method, url, body=None):
         data = json.dumps(body).encode()
         headers["Content-Type"] = "application/json"
     request = urllib.request.Request(url, data=data, method=method, headers=headers)
-    context = ssl._create_unverified_context() if SKIP_TLS_VERIFY else None
+    context = ssl.create_default_context()
     try:
         with urllib.request.urlopen(request, timeout=30, context=context) as response:
             raw = response.read()
